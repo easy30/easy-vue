@@ -1,0 +1,15 @@
+{
+  "ffi_format": 1,
+  "functions": [
+    {
+      "name": "easyVueParentGone",
+      "symbol": "easy_vue_parent_gone",
+      "params": [],
+      "returns": "i32"
+    }
+  ],
+  "libraries": [
+    "../bin/parent_watch.o"
+  ],
+  "system_libraries": []
+}

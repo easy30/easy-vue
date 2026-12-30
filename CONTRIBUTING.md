@@ -15,11 +15,11 @@
 ```bash
 npm ci                       # 含 scriptc 0.0.33（勿用 npx scriptc，会拉到有回归的 0.0.34）
 ./scripts/gen-version.sh     # 从 VERSION 生成 src/version.ts（版本号注入）
-node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-bin
+ZIG=/path/to/zig-0.13.0/zig ./scripts/build-target.sh x86_64-macos bin/easy-vue-bin
 ```
 
 - 本机原生编译还需要 **cmake**（首次要配置并编译内嵌 quickjs 引擎，产物会缓存）
-- 交叉编译其它平台需要 **Zig 0.13.0**，各平台命令见 [develop.md](./develop.md) 的「三、编译」
+- 所有平台构建都需要 **Zig 0.13.0**（编译父进程监控原生对象），Apple Silicon 把目标换成 `aarch64-macos`，其它平台命令见 [develop.md](./develop.md) 的「三、编译」
 - 自测：起 `bin/easy-vue-bin serve 127.0.0.1:9000`，用 README.zh.md「30 秒上手」的 curl 依次验证 `.vue`、`.ts`、内联 sourcemap、`style: "separate"` 四条
 
 ## 提交 Pull Request

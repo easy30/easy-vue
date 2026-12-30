@@ -14,12 +14,14 @@ easy-vue/
 │   ├── serve.ts           # 程序入口：serve / convert / deps / --version 模式分发
 │   ├── deps.ts            # deps 依赖摇树流水线（配置→扫描→entry→esbuild→产物+缓存）
 │   ├── esbuild-bin.ts     # esbuild 可执行文件定位（serve 与 deps 共用）
+│   ├── parent-watch.ts    # serve 父进程监控（30 秒轮询一次）
 │   ├── version.ts         # 由 VERSION 生成（scripts/gen-version.sh），勿手改
 │   ├── esbuild_cli.ts     # 测试脚本：验证 child_process 调 esbuild 的通路
 │   └── stub.ts            # 测试脚本：验证 esbuild transformSync 通路
 ├── bin/                   # 全部编译产物集中于此（exe / 中间 .c，均可再生成）
+├── native/                # 父进程监控的 C 实现与 FFI 清单
 ├── win/                   # Windows 交叉编译 shim + wrapper + 一键脚本
-├── scripts/gen-version.sh # 构建前从 VERSION 生成 src/version.ts
+├── scripts/               # 版本生成、带 FFI 的目标平台构建脚本
 ├── node_modules/          # 依赖：@vue/compiler-sfc、esbuild、scriptc@0.0.33（固定）
 ├── demo/                  # 集成演示：python-minimal（最简）/ python（FastAPI 完整版）/ go-minimal（Go 最简）
 ├── api-demo.ts            # 测试样例（含 @api 装饰器）
@@ -39,7 +41,7 @@ easy-vue/
 - **`deps -c <配置.json> [--force]`** — 依赖摇树（见「四、deps 实现要点」）；本地可信模式，读配置指定的本地路径。
 - **`--version` / `version`** — 打印版本（版本号唯一出处是仓库根 `VERSION`，构建时经 `scripts/gen-version.sh` 注入 `src/version.ts`）。
 
-**无状态**：编译请求不缓存（缓存策略由调用方决定）。
+**无状态**：编译请求不缓存（缓存策略由调用方决定）。`serve` 会监控父进程：POSIX 每 30 秒检查一次 `getppid()` 是否变化，Windows 每 30 秒检查一次持有父进程句柄的退出信号；父进程消失后主动退出，避免留下孤儿进程。监听端口被占用时每 2 秒重试，持续 1 分钟仍被占用才退出。
 
 **样式注入**：vue 请求**缺省即注入**（`"style":"separate"` 显式关闭）：`.vue` 的 `<style>` 编译结果以幂等 IIFE 编进 js 尾部（注入位置在 sourcemap 注释**之前**，保证 `sourceMappingURL` 仍在末行），响应**不含** css 字段（避免双份传输）；`separate` 模式样式走响应 `css` 字段（供独立 .css 文件场景）。注入脚本双保险：①按文件 hash 键（`data-ev-<hash>`）幂等更新，同组件样式变更不叠标签；②内容级查重（所有注入标签带统一标记属性 `data-ev-style`，页面上已有相同 CSS 内容直接跳过——不同组件带相同全局样式块也只留一份）。注意属性选择器不能写 `style[data-ev-]`（连字符结尾非法，querySelectorAll 会抛 SyntaxError），必须用 `data-ev-style`。
 
@@ -62,7 +64,7 @@ easy-vue/
 ### 前置
 - **Node ≥ 20**（仅编译期需要；产物运行不需要 Node）
 - **scriptc 0.0.33**（已固定在 `node_modules/.bin/scriptc`；⚠️ 勿用 `npx scriptc` 免安装——会拉 0.0.34 有回归）
-- **Zig 0.13.0**（本机原生 macOS 不需要；交叉编译其它平台需，https://ziglang.org/download/，解压后 `export PATH=/.../zig-0.13.0:$PATH`）
+- **Zig 0.13.0**（所有平台构建都需，用于编译父进程监控原生对象；https://ziglang.org/download/，解压后 `export PATH=/.../zig-0.13.0:$PATH`）
 - **cmake**（本机原生 macOS **必需**——`--dynamic` 首次要配置/编译内嵌 quickjs 引擎；可用 portable 版，见 `mac-local-build.md`；引擎编译产物会缓存，之后不再需要）
 
 ### macOS（本机原生，架构随本机）
@@ -70,12 +72,12 @@ easy-vue/
 
 ```bash
 ./scripts/gen-version.sh        # 从 VERSION 生成 src/version.ts（版本注入）
-node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-bin
+ZIG=/path/to/zig-0.13.0/zig ./scripts/build-target.sh x86_64-macos bin/easy-vue-bin
 ```
 
 ### 各平台 × 64 位架构（32 位不编）
 
-本机为 macOS x86_64，其它平台/架构用 zig 交叉编译（`zig cc` 当后端）。**全部产物统一输出到 `bin/`**：
+各平台用 zig 交叉编译（`zig cc` 当后端），所有产物都要先编译并链接父进程监控原生对象，统一通过 `scripts/build-target.sh` 构建。**全部产物统一输出到 `bin/`**：
 
 | 产物（均在 `bin/`） | 平台 × 架构 | 大小 | 命令（`SCRIPTC_CC=zigcc` + `SCRIPTC_TARGET`） |
 |---|---|---|---|
@@ -88,11 +90,11 @@ node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-v
 
 ```bash
 # 交叉编译示例（macOS/Apple Silicon/Linux 均可一台机器出多目标）
-export PATH=/tmp/zig-macos-x86_64-0.13.0:$PATH
-SCRIPTC_CC=zigcc SCRIPTC_TARGET=aarch64-macos      node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-mac-arm64
-SCRIPTC_CC=zigcc SCRIPTC_TARGET=x86_64-macos      node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-mac-intel
-SCRIPTC_CC=zigcc SCRIPTC_TARGET=x86_64-linux-musl node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-linux
-SCRIPTC_CC=zigcc SCRIPTC_TARGET=aarch64-linux-musl node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-linux-arm64
+export ZIG=/tmp/zig-macos-x86_64-0.13.0/zig
+./scripts/build-target.sh aarch64-macos      bin/easy-vue-mac-arm64
+./scripts/build-target.sh x86_64-macos      bin/easy-vue-mac-intel
+./scripts/build-target.sh x86_64-linux-musl bin/easy-vue-linux
+./scripts/build-target.sh aarch64-linux-musl bin/easy-vue-linux-arm64
 ```
 
 > **Windows（x86_64 / arm64）**：zig 0.13 自带的 mingw-w64 缺 POSIX 符号（`struct timespec` / `clock_gettime` / `nanosleep`，它们属 winpthread，非 msvcrt），直接 `zig cc` 交叉到 `-windows-gnu` 会失败。**已用一个小 hack 打通**：提供一个 `win/win32_posix_shim.h` 自足补齐这些符号（仅依赖 `windows.h` 的 `GetTickCount64`/`GetSystemTimeAsFileTime`/`Sleep`），再用 `win/zigcc-win-wrapper.sh`（PATH 劫持 `zig`）在 `zig cc` 命令上强制 `-include` 注入，即可在 macOS/Linux 一台机器上交叉出两个 Windows 64 位产物。一键脚本（中间 `.c` 一并落在 `bin/`）：

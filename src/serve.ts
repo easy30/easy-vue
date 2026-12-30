@@ -23,8 +23,12 @@ import remapping from '@ampproject/remapping';
 import { EASY_VUE_VERSION } from './version';
 import { resolveEsbuild } from './esbuild-bin';
 import { runDeps } from './deps';
+import { watchParentProcess } from './parent-watch';
 
 const BUF = Buffer.alloc(1);
+// 端口被占用时每 2 秒重试一次，最多重试 30 次（约 1 分钟）
+const LISTEN_RETRY_INTERVAL_MS = 2000;
+const LISTEN_RETRY_MAX = 30;
 
 // esbuild 定位逻辑移至 ./esbuild-bin（serve 与 deps 共用）
 const ESBUILD = resolveEsbuild();
@@ -571,7 +575,9 @@ function compileJson(reqJson: string, allowRead: boolean): string {
 }
 
 function serve(arg: string) {
-  const m = arg.split(':');
+    // 父进程退出后主动结束 serve，避免留下孤儿进程
+    watchParentProcess();
+    const m = arg.split(':');
   let listenHost = '127.0.0.1';
   let listenPort = m.length === 2 ? m[1] : m[0];
   if (m.length === 2 && m[0]) listenHost = m[0];
@@ -602,9 +608,28 @@ function serve(arg: string) {
       res.end(JSON.stringify({ id: null, ok: false, error: 'request error' } as Resp));
     });
   });
-  server.listen(Number(listenPort), listenHost, () => {
-    process.stdout.write('__READY__ easy-vue ' + EASY_VUE_VERSION + '\n');
-  });
+  let retries = 0;
+  function tryListen(): void {
+    // 监听失败后运行时会清空监听器，所以每次重试都要重新注册 error
+    server.on('error', (err) => {
+      if (String(err.message).indexOf('EADDRINUSE') < 0) {
+        process.stderr.write('[easy-vue] listen failed: ' + String(err.message) + '\n');
+        process.exit(1);
+        return;
+      }
+      retries++;
+      if (retries > LISTEN_RETRY_MAX) {
+        process.stderr.write('[easy-vue] port ' + listenPort + ' is still in use after 1 minute\n');
+        process.exit(1);
+        return;
+      }
+      setTimeout(tryListen, LISTEN_RETRY_INTERVAL_MS);
+    });
+    server.listen(Number(listenPort), listenHost, () => {
+      process.stdout.write('__READY__ easy-vue ' + EASY_VUE_VERSION + '\n');
+    });
+  }
+  tryListen();
 }
 
 function convert() {

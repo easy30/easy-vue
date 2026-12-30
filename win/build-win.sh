@@ -47,8 +47,11 @@ build () {
   local t="$1" out="$2"
   echo "==== 编译 $t -> $out ===="
   ( cd "$ROOT" && \
+    mkdir -p "$ROOT/bin" && \
+    "$ZIG" cc -target "$t" -c "$ROOT/native/parent_watch.c" -o "$ROOT/bin/parent_watch.o" && \
     SCRIPTC_CC=zigcc SCRIPTC_TARGET="$t" \
-      node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o "$out" )
+      node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c \
+        --ffi native/ffi.json -o "$out" )
   file "$out"
 }
 if [ "$TARGET" = all ] || [ "$TARGET" = x64 ];   then build x86_64-windows-gnu   "$OUT/easy-vue-win-x64.exe";   fi

@@ -103,9 +103,9 @@ cd demo/python-minimal && python3 main.py   # 浏览器打开 http://127.0.0.1:8
 
 | 命令 | 用途 |
 |---|---|
-| `serve [host:]port` | **HTTP 常驻编译服务**（推荐，可并发、可设超时、可多次复用）。必须显式指定端口；缺省绑定 `127.0.0.1`（仅本机），远程访问用 `0.0.0.0:port` |
+| `serve [host:]port` | **HTTP 常驻编译服务**（推荐，可并发、可设超时、可多次复用）。必须显式指定端口；缺省绑定 `127.0.0.1`（仅本机），远程访问用 `0.0.0.0:port`。端口被占用时每 2 秒重试一次、最多重试 1 分钟；父进程退出后最多 30 秒内自行退出 |
 | `convert` | **一次性编译**：stdin 读一行 JSON → 编译 → stdout 出一行 JSON → 退出 |
-| `--version` | 打印内置版本号后退出（如 `easy-vue v1.3.0`） |
+| `--version` | 打印内置版本号后退出（如 `easy-vue v1.3.1`） |
 
 ```bash
 # 本机 HTTP 常驻（端口 9000）
@@ -190,8 +190,8 @@ curl -s -XPOST 127.0.0.1:9000/compile -d '{"filename":"/no/such.vue"}'
 
 本项目通过**打 tag 自动发版**：`.github/workflows/release.yml` 在 GitHub 托管的 macOS runner 上用 zig 交叉编译 6 个平台（mac arm64/intel、linux x86_64/arm64、win x64/arm64），再把各平台 prebuilt `esbuild` 与二进制作成**同目录 zip**，上传到 GitHub Release——解压即用，无需任何配置。
 
-- **版本号唯一出处**是仓库根 `VERSION`（带 `v` 前缀，如 `v1.3.0`），`scripts/gen-version.sh` 把它注入二进制，`easy-vue --version` 可查
-- **发版**：改 `VERSION` → 提交 → `git tag v1.3.0 && git push origin v1.3.0`；进度看 Actions 页，产物看 Releases 页
+- **版本号唯一出处**是仓库根 `VERSION`（带 `v` 前缀，如 `v1.3.1`），`scripts/gen-version.sh` 把它注入二进制，`easy-vue --version` 可查
+- **发版**：改 `VERSION` → 提交 → `git tag v1.3.1 && git push origin v1.3.1`；进度看 Actions 页，产物看 Releases 页
 - tag 必须与 `VERSION` 一致（CI 不校验，靠发版人保证）；重建已存在的 tag 要先删远端 tag 再推
 - 只发布 6 个白名单 zip、不发布裸二进制，避免中间产物（如 `serve.c`）混进 Release
 

@@ -61,16 +61,16 @@ jobs:
       # 注：不再产「本机原生」easy-vue-bin —— 它与下方 zig 交叉的 x86_64-macos
       # (easy-vue-mac-intel) 同属 macOS x86_64，冗余。
       - name: Build macOS arm64
-        run: SCRIPTC_CC=zigcc SCRIPTC_TARGET=aarch64-macos node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o dist/easy-vue-mac-arm64
+        run: ./scripts/build-target.sh aarch64-macos dist/easy-vue-mac-arm64
 
       - name: Build macOS intel (cross)
-        run: SCRIPTC_CC=zigcc SCRIPTC_TARGET=x86_64-macos node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o dist/easy-vue-mac-intel
+        run: ./scripts/build-target.sh x86_64-macos dist/easy-vue-mac-intel
 
       - name: Build Linux x86_64
-        run: SCRIPTC_CC=zigcc SCRIPTC_TARGET=x86_64-linux-musl node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o dist/easy-vue-linux
+        run: ./scripts/build-target.sh x86_64-linux-musl dist/easy-vue-linux
 
       - name: Build Linux arm64
-        run: SCRIPTC_CC=zigcc SCRIPTC_TARGET=aarch64-linux-musl node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o dist/easy-vue-linux-arm64
+        run: ./scripts/build-target.sh aarch64-linux-musl dist/easy-vue-linux-arm64
 
       # --- Windows（走 win/build-win.sh，内嵌 zigcc wrapper + POSIX shim） ---
       - name: Build Windows (x64 + arm64)

@@ -86,9 +86,9 @@ Prefer building from source? See [develop.md](./develop.md) (needs Node + script
 
 | command | what it does |
 |---|---|
-| `serve [host:]port` | **HTTP compile daemon** (recommended: concurrent, reusable, timeout-able). Port is mandatory; binds `127.0.0.1` by default, use `0.0.0.0:port` for remote access |
+| `serve [host:]port` | **HTTP compile daemon** (recommended: concurrent, reusable, timeout-able). Port is mandatory; binds `127.0.0.1` by default, use `0.0.0.0:port` for remote access. Retries an occupied port every 2 seconds for 1 minute; exits within 30 seconds after its parent process exits |
 | `convert` | one-shot compile: read one line of JSON from stdin, write one line of JSON to stdout, exit (may read files by `filename` — intended for a trusted local build step) |
-| `--version` | print the built-in version, e.g. `easy-vue v1.3.0` |
+| `--version` | print the built-in version, e.g. `easy-vue v1.3.1` |
 
 The compiler is **stateless**: nothing is cached, caching is up to the caller.
 

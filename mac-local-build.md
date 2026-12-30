@@ -14,10 +14,11 @@ export PATH="/path/to/cmake/data/bin:$PATH"
 
 cd /Users/apple/github/easy-vue
 ./scripts/gen-version.sh   # 从 VERSION 生成 src/version.ts(把版本号注入二进制;改版本号后必须重跑)
-node_modules/.bin/scriptc build src/serve.ts --dynamic --backend c -o bin/easy-vue-bin
+ZIG=/path/to/zig-0.13.0/zig ./scripts/build-target.sh x86_64-macos bin/easy-vue-bin   # Apple Silicon 用 aarch64-macos
 ```
 
 - 本机原生产物为 `bin/easy-vue-bin`。
+- 所有平台构建都要先为目标平台编译 `native/parent_watch.c` 并通过 FFI 链接，所以本机原生构建也需要 Zig 0.13.0。
 - 若本机是 macOS x86_64,可将该产物直接复制为 `bin/easy-vue-mac-intel`(二者同架构):
   ```bash
   cp bin/easy-vue-bin bin/easy-vue-mac-intel
