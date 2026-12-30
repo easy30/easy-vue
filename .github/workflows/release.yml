@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14   # macOS runner：用 zig 一次交叉编译出全部平台产物
+    runs-on: macos-15   # macOS runner：用 zig 一次交叉编译出全部平台产物
     steps:
       - uses: actions/checkout@v4
 

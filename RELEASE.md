@@ -9,7 +9,7 @@
 `.github/workflows/release.yml` 定义了一个 `release` 工作流：
 
 - **触发**：推送 `v*` tag（如 `v1.0.0`）自动发版；也支持在 Actions 界面手动触发（`workflow_dispatch`）。
-- **运行位置**：全部在 **GitHub 托管的远程 runner**（`macos-14`，Intel）上执行，**不依赖本地机器**。本地只需 `git push --tags`。
+- **运行位置**：全部在 **GitHub 托管的远程 runner**（`macos-15`，Arm64）上执行，**不依赖本地机器**。本地只需 `git push --tags`。
 - **单台 macOS runner 交叉编译**：用 zig 一次性交叉编译出全部 6 个平台产物；随后再从 npm 下载各平台 prebuilt 的 **esbuild**，与对应 easy-vue 二进制**同目录**打成 **zip**，最后 `softprops/action-gh-release` 把 zip 上传到 Release。
 
 ### 产物清单（6 个平台 zip 包）
